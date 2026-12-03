@@ -4,6 +4,9 @@
     const statusElement = document.getElementById("supabase-status");
     const originalInitAppWithUser = window.initAppWithUser;
     let client = null;
+    let realtimeChannel = null;
+    let realtimeRefreshTimer = null;
+    let proofPreviewRequest = 0;
     let isRecoveringPassword = window.location.hash.includes("type=recovery");
 
     function showStatus(message, isError) {
@@ -30,6 +33,131 @@
             throw new Error("Supabase belum siap. Periksa URL dan anon key pada config.js.");
         }
         return client;
+    }
+
+    async function uploadProof(file) {
+        if (!file) return null;
+
+        const extensions = {
+            "image/jpeg": "jpg",
+            "image/png": "png",
+            "image/webp": "webp",
+            "application/pdf": "pdf"
+        };
+        const extension = extensions[file.type];
+        if (!extension) {
+            throw new Error("Format bukti harus JPG, PNG, WEBP, atau PDF.");
+        }
+        if (file.size > 5 * 1024 * 1024) {
+            throw new Error("Ukuran file bukti maksimal 5 MB.");
+        }
+
+        const randomId = window.crypto && typeof window.crypto.randomUUID === "function"
+            ? window.crypto.randomUUID()
+            : Date.now().toString(36) + "-" + Math.random().toString(36).slice(2);
+        const path = currentUser.id + "/" + randomId + "." + extension;
+        const { data, error } = await requireSupabase()
+            .storage
+            .from("sikas-proofs")
+            .upload(path, file, { contentType: file.type, upsert: false });
+
+        if (error) {
+            if (/bucket not found/i.test(error.message || "")) {
+                throw new Error("Bucket bukti 'sikas-proofs' belum tersedia. Jalankan ulang supabase/schema.sql di SQL Editor pada proyek Supabase yang sama dengan URL di config.js.");
+            }
+            throw error;
+        }
+        return data.path;
+    }
+
+    async function removeUploadedProof(path) {
+        if (!path) return null;
+        const { error } = await requireSupabase().storage.from("sikas-proofs").remove([path]);
+        return error;
+    }
+
+    function closeProofPreview() {
+        proofPreviewRequest += 1;
+        const image = document.getElementById("img-preview");
+        const pdf = document.getElementById("pdf-preview");
+        image.onload = null;
+        image.onerror = null;
+        pdf.onload = null;
+        image.removeAttribute("src");
+        pdf.removeAttribute("src");
+        document.getElementById("proof-preview-open").removeAttribute("href");
+        document.getElementById("modal-bukti").classList.add("hidden");
+    }
+
+    async function openProofPreview(path) {
+        const requestId = ++proofPreviewRequest;
+        const image = document.getElementById("img-preview");
+        const pdf = document.getElementById("pdf-preview");
+        const message = document.getElementById("proof-preview-message");
+        const openLink = document.getElementById("proof-preview-open");
+        const proofPath = typeof path === "string" ? path.trim() : "";
+
+        image.onload = null;
+        image.onerror = null;
+        pdf.onload = null;
+        image.classList.add("hidden");
+        image.removeAttribute("src");
+        pdf.classList.add("hidden");
+        pdf.removeAttribute("src");
+        openLink.classList.add("hidden");
+        openLink.removeAttribute("href");
+        message.textContent = "";
+        message.classList.add("hidden");
+        document.getElementById("modal-bukti").classList.remove("hidden");
+
+        if (!proofPath) {
+            message.textContent = "Bukti belum tersedia untuk data ini.";
+            message.classList.remove("hidden");
+            return;
+        }
+
+        message.textContent = "Memuat bukti...";
+        message.classList.remove("hidden");
+
+        try {
+            let fileUrl = proofPath;
+            if (!/^https?:\/\//i.test(proofPath)) {
+                const { data, error } = await requireSupabase()
+                    .storage
+                    .from("sikas-proofs")
+                    .createSignedUrl(proofPath, 300);
+                if (error) throw error;
+                fileUrl = data.signedUrl;
+            }
+            if (requestId !== proofPreviewRequest) return;
+
+            openLink.href = fileUrl;
+            openLink.classList.remove("hidden");
+            if (/\.pdf(?:$|[?#])/i.test(proofPath)) {
+                pdf.onload = function() {
+                    if (requestId === proofPreviewRequest) message.classList.add("hidden");
+                };
+                pdf.src = fileUrl;
+                pdf.classList.remove("hidden");
+            } else {
+                image.onload = function() {
+                    if (requestId === proofPreviewRequest) message.classList.add("hidden");
+                };
+                image.onerror = function() {
+                    if (requestId !== proofPreviewRequest) return;
+                    image.classList.add("hidden");
+                    message.textContent = "Bukti gagal dimuat. Anda dapat mencoba membukanya di tab baru.";
+                    message.classList.remove("hidden");
+                };
+                image.src = fileUrl;
+                image.classList.remove("hidden");
+            }
+        } catch (error) {
+            if (requestId !== proofPreviewRequest) return;
+            message.textContent = "Bukti tidak dapat dimuat.";
+            message.classList.remove("hidden");
+            showStatus("Gagal membuka bukti: " + errorMessage(error), true);
+        }
     }
 
     function roleTitle(role) {
@@ -133,10 +261,59 @@
             await loadSupabaseData();
             clearStatus();
             originalInitAppWithUser();
+            startRealtimeSync();
         } catch (error) {
             currentUser = null;
             throw error;
         }
+    }
+
+    function stopRealtimeSync() {
+        if (realtimeRefreshTimer !== null) {
+            window.clearTimeout(realtimeRefreshTimer);
+            realtimeRefreshTimer = null;
+        }
+        if (realtimeChannel && client) {
+            client.removeChannel(realtimeChannel);
+            realtimeChannel = null;
+        }
+    }
+
+    function refreshAfterRealtimeChange() {
+        if (realtimeRefreshTimer !== null) {
+            window.clearTimeout(realtimeRefreshTimer);
+        }
+        realtimeRefreshTimer = window.setTimeout(async function () {
+            realtimeRefreshTimer = null;
+            if (!currentUser) return;
+            try {
+                await refreshAppData();
+            } catch (error) {
+                showStatus("Gagal menyinkronkan data terbaru: " + errorMessage(error), true);
+            }
+        }, 200);
+    }
+
+    function startRealtimeSync() {
+        stopRealtimeSync();
+        let channel = client.channel("sikas-live-" + currentUser.id)
+            .on("postgres_changes", { event: "*", schema: "public", table: "transactions" }, refreshAfterRealtimeChange)
+            .on("postgres_changes", { event: "*", schema: "public", table: "iuran" }, refreshAfterRealtimeChange)
+            .on("postgres_changes", { event: "*", schema: "public", table: "categories" }, refreshAfterRealtimeChange);
+
+        if (currentUser.role === "bendahara") {
+            channel = channel.on(
+                "postgres_changes",
+                { event: "*", schema: "public", table: "audit_logs" },
+                refreshAfterRealtimeChange
+            );
+        }
+
+        realtimeChannel = channel.subscribe(function (status) {
+            if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+                showStatus("Koneksi realtime gagal. Jalankan pembaruan skema Supabase dan periksa konfigurasi Realtime.", true);
+            }
+        });
     }
 
     async function handleManualLogin(event) {
@@ -167,7 +344,10 @@
                     data: {
                         full_name: document.getElementById("reg-name").value.trim(),
                         id_himpunan: document.getElementById("reg-idhimpunan").value.trim(),
-                        requested_role: requestedRole
+                        requested_role: requestedRole,
+                        bendahara_invite_code: requestedRole === "bendahara"
+                            ? document.getElementById("reg-bendahara-invite").value.trim()
+                            : null
                     }
                 }
             });
@@ -179,6 +359,7 @@
         }
 
         document.getElementById("form-register").reset();
+        toggleBendaharaInvite();
         switchAuthTab("login");
 
         let signOutWarning = "";
@@ -197,12 +378,12 @@
         } else if (!data.session) {
             showStatus(
                 requestedRole === "bendahara"
-                    ? "Periksa email untuk konfirmasi akun. Permintaan akses bendahara menunggu persetujuan administrator."
+                    ? "Akun bendahara berhasil dibuat. Periksa email untuk konfirmasi, lalu login."
                     : "Periksa email untuk konfirmasi akun sebelum login.",
                 false
             );
         } else if (requestedRole === "bendahara") {
-            showStatus("Permintaan akses bendahara menunggu persetujuan administrator.", false);
+            showStatus("Role bendahara sudah aktif. Silakan login untuk melanjutkan.", false);
         }
     }
 
@@ -242,6 +423,7 @@
         try {
             const { error } = await requireSupabase().auth.signOut();
             if (error) throw error;
+            stopRealtimeSync();
             currentUser = null;
             document.getElementById("main-app").classList.add("hidden");
             document.getElementById("login-screen").classList.remove("hidden");
@@ -260,7 +442,10 @@
 
     async function handleSaveIuranAnggota(event) {
         event.preventDefault();
+        let uploadedProofPath = null;
         try {
+            const file = document.getElementById("iuran-bukti-file").files[0];
+            uploadedProofPath = await uploadProof(file);
             const { error } = await requireSupabase().from("iuran").insert({
                 user_id: currentUser.id,
                 id_himpunan: currentUser.id_himpunan,
@@ -268,15 +453,31 @@
                 period: document.getElementById("iuran-periode").value,
                 amount: Number(document.getElementById("iuran-nominal").value),
                 paid_at: document.getElementById("iuran-tanggal").value,
-                note: document.getElementById("iuran-catatan").value.trim() || null
+                note: document.getElementById("iuran-catatan").value.trim() || null,
+                proof_url: uploadedProofPath
             });
             if (error) throw error;
+        } catch (error) {
+            let cleanupError = null;
+            try {
+                cleanupError = await removeUploadedProof(uploadedProofPath);
+            } catch (cleanupFailure) {
+                cleanupError = cleanupFailure;
+            }
+            const cleanupMessage = cleanupError
+                ? " File bukti mungkin masih tersimpan sementara di Storage."
+                : "";
+            showStatus("Gagal mengirim pembayaran: " + errorMessage(error) + cleanupMessage, true);
+            return;
+        }
+
+        closeModalBayarIuran();
+        document.getElementById("form-bayar-iuran").reset();
+        try {
             await refreshAppData();
-            closeModalBayarIuran();
-            document.getElementById("form-bayar-iuran").reset();
             showStatus("Pembayaran iuran berhasil dikirim dan menunggu verifikasi bendahara.", false);
         } catch (error) {
-            showStatus("Gagal mengirim pembayaran: " + errorMessage(error), true);
+            showStatus("Pembayaran tersimpan, tetapi data terbaru gagal dimuat: " + errorMessage(error), true);
         }
     }
 
@@ -312,22 +513,41 @@
             return;
         }
 
+        let uploadedProofPath = null;
         try {
+            const file = document.getElementById("bukti_file").files[0];
+            uploadedProofPath = await uploadProof(file);
             const { error } = await requireSupabase().rpc("save_transaction", {
                 p_id: editId,
                 p_date: document.getElementById("tanggal").value,
                 p_type: document.getElementById("jenis").value,
                 p_category_id: categoryId,
                 p_amount: amount,
-                p_description: document.getElementById("keterangan").value.trim()
+                p_description: document.getElementById("keterangan").value.trim(),
+                p_proof_url: uploadedProofPath
             });
             if (error) throw error;
+        } catch (error) {
+            let cleanupError = null;
+            try {
+                cleanupError = await removeUploadedProof(uploadedProofPath);
+            } catch (cleanupFailure) {
+                cleanupError = cleanupFailure;
+            }
+            const cleanupMessage = cleanupError
+                ? " File bukti mungkin masih tersimpan sementara di Storage."
+                : "";
+            showStatus("Gagal menyimpan transaksi: " + errorMessage(error) + cleanupMessage, true);
+            return;
+        }
+
+        closeModalTransaksi();
+        document.getElementById("form-add-transaksi").reset();
+        try {
             await refreshAppData();
-            closeModalTransaksi();
-            document.getElementById("form-add-transaksi").reset();
             clearStatus();
         } catch (error) {
-            showStatus("Gagal menyimpan transaksi: " + errorMessage(error), true);
+            showStatus("Transaksi tersimpan, tetapi data terbaru gagal dimuat: " + errorMessage(error), true);
         }
     }
 
@@ -380,6 +600,7 @@
                 document.getElementById("form-password-recovery").classList.remove("hidden");
                 showStatus("Tautan reset valid. Masukkan password baru Anda.", false);
             } else if (event === "SIGNED_OUT" && currentUser) {
+                stopRealtimeSync();
                 currentUser = null;
                 document.getElementById("main-app").classList.add("hidden");
                 document.getElementById("login-screen").classList.remove("hidden");
@@ -407,6 +628,8 @@
     window.rejectIuran = rejectIuran;
     window.handleSaveTransaksi = handleSaveTransaksi;
     window.handleSaveKategori = handleSaveKategori;
+    window.openModalBukti = openProofPreview;
+    window.closeModalBukti = closeProofPreview;
     window.quickLogin = function () {
         showStatus("Login demo dinonaktifkan. Gunakan akun Supabase yang terdaftar.", true);
     };

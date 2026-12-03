@@ -106,11 +106,15 @@
                     </div>
                     <div>
                         <label for="reg-role" class="block text-xs font-semibold text-slate-700 mb-1">Daftar sebagai</label>
-                        <select id="reg-role" required class="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 focus:ring-2 focus:ring-brand-500 focus:outline-none bg-white">
+                        <select id="reg-role" onchange="toggleBendaharaInvite()" required class="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 focus:ring-2 focus:ring-brand-500 focus:outline-none bg-white">
                             <option value="anggota">Anggota</option>
-                            <option value="bendahara">Bendahara (perlu persetujuan admin)</option>
+                            <option value="bendahara">Bendahara (kode undangan)</option>
                         </select>
-                        <p class="mt-1 text-[11px] text-slate-500">Akses bendahara diberikan setelah permintaan disetujui oleh administrator.</p>
+                    </div>
+                    <div id="reg-bendahara-invite-wrap" class="hidden">
+                        <label for="reg-bendahara-invite" class="block text-xs font-semibold text-slate-700 mb-1">Kode Undangan Bendahara</label>
+                        <input type="password" id="reg-bendahara-invite" autocomplete="off" minlength="32" placeholder="Masukkan kode undangan" class="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 focus:ring-2 focus:ring-brand-500 focus:outline-none">
+                        <p class="mt-1 text-[11px] text-slate-500">Kode hanya bisa digunakan sekali dan langsung mengaktifkan role bendahara.</p>
                     </div>
                     <div>
                         <label class="block text-xs font-semibold text-slate-700 mb-1">Password Baru</label>
@@ -270,9 +274,6 @@
                         <div class="flex items-center gap-2">
                             <select id="filter-bulan" onchange="updateStats()" class="text-xs font-medium border border-slate-300 rounded-lg px-3 py-1.5 focus:outline-none focus:border-brand-500 bg-white shadow-sm">
                                 <option value="ALL">Semua Bulan (Kumulatif)</option>
-                                <option value="2026-01">Januari 2026</option>
-                                <option value="2026-02">Februari 2026</option>
-                                <option value="2026-03" selected>Maret 2026</option>
                             </select>
                         </div>
                     </div>
@@ -676,7 +677,7 @@
 
                 <div>
                     <label class="block text-xs font-semibold text-slate-700 mb-1">Upload Bukti Transaksi (`bukti_url`)</label>
-                    <input type="file" id="bukti_file" accept="image/*,.pdf" class="w-full text-xs text-slate-500 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-brand-50 file:text-brand-700 hover:file:bg-brand-100">
+                    <input type="file" id="bukti_file" accept="image/jpeg,image/png,image/webp,application/pdf" class="w-full text-xs text-slate-500 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-brand-50 file:text-brand-700 hover:file:bg-brand-100">
                 </div>
 
                 <div class="flex justify-end gap-2 pt-4 border-t border-slate-200">
@@ -727,7 +728,7 @@
 
                 <div>
                     <label class="block text-xs font-semibold text-slate-700 mb-1">Upload Bukti Transfer (`bukti_url`)</label>
-                    <input type="file" required accept="image/*,.pdf" class="w-full text-xs text-slate-500 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-emerald-50 file:text-emerald-700 hover:file:bg-emerald-100">
+                    <input type="file" id="iuran-bukti-file" required accept="image/jpeg,image/png,image/webp,application/pdf" class="w-full text-xs text-slate-500 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-emerald-50 file:text-emerald-700 hover:file:bg-emerald-100">
                 </div>
 
                 <div class="flex justify-end gap-2 pt-4 border-t border-slate-200">
@@ -781,8 +782,11 @@
                 <button onclick="closeModalBukti()" class="text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark"></i></button>
             </div>
             <div class="bg-slate-100 p-2 rounded-xl flex items-center justify-center">
-                <img id="img-preview" src="" alt="Preview Bukti" class="max-h-80 rounded shadow">
+                <p id="proof-preview-message" role="status" aria-live="polite" class="hidden py-8 text-center text-sm text-slate-500"></p>
+                <img id="img-preview" alt="Preview Bukti" class="hidden max-h-80 max-w-full rounded shadow">
+                <iframe id="pdf-preview" title="Preview bukti PDF" class="hidden h-96 w-full rounded"></iframe>
             </div>
+            <a id="proof-preview-open" href="#" target="_blank" rel="noopener noreferrer" class="hidden text-center text-xs font-semibold text-brand-600 hover:underline">Buka bukti di tab baru</a>
             <button onclick="closeModalBukti()" class="w-full py-2 bg-slate-900 text-white text-xs font-semibold rounded-lg">Tutup Preview</button>
         </div>
     </div>
@@ -792,6 +796,7 @@
     <script>
         // APP USER STATE
         let currentUser = null;
+        let proofPreviewRequest = 0;
 
         // DATA STATE DUMMY
         let categories = [
@@ -824,9 +829,19 @@
             document.getElementById('tanggal').value = new Date().toISOString().split('T')[0];
             document.getElementById('iuran-tanggal').value = new Date().toISOString().split('T')[0];
             populateCategorySelect();
+            toggleBendaharaInvite();
         };
 
         // 1. AUTHENTICATION LOGIC (POIN 10)
+        function toggleBendaharaInvite() {
+            const isBendahara = document.getElementById('reg-role').value === 'bendahara';
+            const inviteWrap = document.getElementById('reg-bendahara-invite-wrap');
+            const inviteInput = document.getElementById('reg-bendahara-invite');
+            inviteWrap.classList.toggle('hidden', !isBendahara);
+            inviteInput.required = isBendahara;
+            if (!isBendahara) inviteInput.value = '';
+        }
+
         function switchAuthTab(tab) {
             document.getElementById('form-login').classList.add('hidden');
             document.getElementById('form-register').classList.add('hidden');
@@ -908,6 +923,7 @@
                 document.getElementById('nav-iuran-text').innerText = "Konfirmasi Iuran";
             }
 
+            populateMonthFilter();
             renderDashboardTable();
             renderFullTransaksiTable();
             renderIuranTable();
@@ -1010,9 +1026,9 @@
                         <td class="py-3 px-4 text-xs text-slate-700 max-w-xs truncate">${t.keterangan}</td>
                         <td class="py-3 px-4 text-xs text-slate-500">${t.pencatat}</td>
                         <td class="py-3 px-4">
-                            <button onclick="openModalBukti('${t.bukti_url}')" class="text-xs text-brand-600 hover:underline flex items-center gap-1">
+                            ${t.bukti_url ? `<button type="button" data-proof-path="${escapeHtml(t.bukti_url)}" onclick="openModalBukti(this.dataset.proofPath)" class="text-xs text-brand-600 hover:underline flex items-center gap-1">
                                 <i class="fa-solid fa-image"></i> Lihat
-                            </button>
+                            </button>` : `<span class="text-xs text-slate-400">Belum ada bukti</span>`}
                         </td>
                         <td class="py-3 px-4 text-center">
                             ${editButtonHtml}
@@ -1069,9 +1085,9 @@
                         <td class="py-3 px-4 text-xs text-slate-500">${i.tgl}</td>
                         <td class="py-3 px-4 text-xs text-slate-500">${i.catatan}</td>
                         <td class="py-3 px-4">
-                            <button onclick="openModalBukti('${i.bukti_url}')" class="text-xs text-brand-600 hover:underline flex items-center gap-1">
+                            ${i.bukti_url ? `<button type="button" data-proof-path="${escapeHtml(i.bukti_url)}" onclick="openModalBukti(this.dataset.proofPath)" class="text-xs text-brand-600 hover:underline flex items-center gap-1">
                                 <i class="fa-solid fa-paperclip"></i> Lihat Bukti
-                            </button>
+                            </button>` : `<span class="text-xs text-slate-400">Belum ada bukti</span>`}
                         </td>
                         <td class="py-3 px-4">${statusBadge}</td>
                         <td class="py-3 px-4 text-center">${actionButtons}</td>
@@ -1283,21 +1299,63 @@
             renderFullTransaksiTable(filtered);
         }
 
+        function escapeHtml(value) {
+            return String(value || '').replace(/[&<>"']/g, character => ({
+                '&': '&amp;',
+                '<': '&lt;',
+                '>': '&gt;',
+                '"': '&quot;',
+                "'": '&#39;'
+            })[character]);
+        }
+
         // POIN 2: Filter Rekap Bulanan Kas
+        function populateMonthFilter() {
+            const select = document.getElementById('filter-bulan');
+            const previousMonth = select.value;
+            const now = new Date();
+            const currentMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+            const months = Array.from(new Set(transactions
+                .map(t => String(t.tanggal).slice(0, 7))
+                .filter(month => /^\d{4}-\d{2}$/.test(month))))
+                .sort((a, b) => b.localeCompare(a));
+
+            select.innerHTML = '<option value="ALL">Semua Bulan (Kumulatif)</option>';
+            months.forEach(month => {
+                const [year, monthNumber] = month.split('-').map(Number);
+                const option = document.createElement('option');
+                option.value = month;
+                option.textContent = new Date(year, monthNumber - 1, 1)
+                    .toLocaleDateString('id-ID', { month: 'long', year: 'numeric' });
+                select.appendChild(option);
+            });
+
+            if (months.includes(previousMonth)) {
+                select.value = previousMonth;
+            } else if (months.includes(currentMonth)) {
+                select.value = currentMonth;
+            } else if (months.length > 0) {
+                select.value = months[0];
+            } else {
+                select.value = 'ALL';
+            }
+        }
+
         function updateStats() {
             const bulanFilter = document.getElementById('filter-bulan').value;
             let totalMasuk = 0;
             let totalKeluar = 0;
+            let totalSaldo = 0;
 
             transactions.forEach(t => {
                 const matchBulan = (bulanFilter === 'ALL') || t.tanggal.startsWith(bulanFilter);
+                const nominal = Number(t.nominal) || 0;
+                totalSaldo += t.jenis === 'Pemasukan' ? nominal : -nominal;
                 if (matchBulan) {
-                    if (t.jenis === 'Pemasukan') totalMasuk += t.nominal;
-                    if (t.jenis === 'Pengeluaran') totalKeluar += t.nominal;
+                    if (t.jenis === 'Pemasukan') totalMasuk += nominal;
+                    if (t.jenis === 'Pengeluaran') totalKeluar += nominal;
                 }
             });
-
-            const totalSaldo = 21100000 + totalMasuk - totalKeluar;
 
             document.getElementById('stat-total-saldo').innerText = `Rp ${totalSaldo.toLocaleString('id-ID')}`;
             document.getElementById('stat-pemasukan').innerText = `Rp ${totalMasuk.toLocaleString('id-ID')}`;
@@ -1321,11 +1379,60 @@
         function closeModalBayarIuran() { document.getElementById('modal-bayar-iuran').classList.add('hidden'); }
         function openModalTambahKategori() { document.getElementById('modal-kategori').classList.remove('hidden'); }
         function closeModalTambahKategori() { document.getElementById('modal-kategori').classList.add('hidden'); }
-        function openModalBukti(url) { 
-            document.getElementById('img-preview').src = url || 'https://placehold.co/400x500/e2e8f0/1e293b?text=Bukti+Transaksi';
-            document.getElementById('modal-bukti').classList.remove('hidden'); 
+        function openModalBukti(url) {
+            proofPreviewRequest += 1;
+            const image = document.getElementById('img-preview');
+            const pdf = document.getElementById('pdf-preview');
+            const message = document.getElementById('proof-preview-message');
+            const openLink = document.getElementById('proof-preview-open');
+            const path = typeof url === 'string' ? url.trim() : '';
+
+            image.onload = null;
+            image.onerror = null;
+            pdf.onload = null;
+            image.classList.add('hidden');
+            image.removeAttribute('src');
+            pdf.classList.add('hidden');
+            pdf.removeAttribute('src');
+            openLink.classList.add('hidden');
+            openLink.removeAttribute('href');
+            message.textContent = '';
+            message.classList.add('hidden');
+            document.getElementById('modal-bukti').classList.remove('hidden');
+
+            if (!path) {
+                message.textContent = 'Bukti belum tersedia untuk data ini.';
+                message.classList.remove('hidden');
+            } else if (/^https?:\/\//i.test(path)) {
+                image.onerror = function() {
+                    image.classList.add('hidden');
+                    message.textContent = 'Bukti gagal dimuat. Periksa tautan atau koneksi internet.';
+                    message.classList.remove('hidden');
+                };
+                image.onload = function() {
+                    message.classList.add('hidden');
+                };
+                message.textContent = 'Memuat bukti...';
+                message.classList.remove('hidden');
+                image.src = path;
+                image.classList.remove('hidden');
+            } else {
+                message.textContent = 'Memuat bukti dari penyimpanan Supabase...';
+                message.classList.remove('hidden');
+            }
         }
-        function closeModalBukti() { document.getElementById('modal-bukti').classList.add('hidden'); }
+
+        function closeModalBukti() {
+            proofPreviewRequest += 1;
+            const image = document.getElementById('img-preview');
+            const pdf = document.getElementById('pdf-preview');
+            image.onload = null;
+            image.onerror = null;
+            pdf.onload = null;
+            image.removeAttribute('src');
+            pdf.removeAttribute('src');
+            document.getElementById('modal-bukti').classList.add('hidden');
+        }
     </script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
     <script src="config.js"></script>
