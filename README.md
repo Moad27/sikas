@@ -24,8 +24,17 @@ Aplikasi ini memakai Supabase Auth dan PostgreSQL untuk autentikasi dan penyimpa
    ```
 
    Kemudian buka `http://localhost:8000`.
-6. Daftarkan akun pertama melalui halaman **Buat Akun**. Semua pendaftaran baru otomatis diberi role `anggota`.
-7. Untuk mengangkat bendahara pertama, pastikan akun sudah terdaftar dan profilnya terbentuk, lalu jalankan di SQL Editor dengan mengganti ID:
+6. Daftarkan akun melalui halaman **Buat Akun**. Pilihan **Bendahara** hanya mengirim permintaan; setiap akun baru tetap ber-role `anggota` sampai administrator menyetujuinya.
+7. Untuk melihat permintaan bendahara yang belum disetujui, jalankan di SQL Editor:
+
+   ```sql
+   select id_himpunan, full_name, requested_role, role
+   from public.profiles
+   where requested_role = 'bendahara'
+     and role <> 'bendahara';
+   ```
+
+   Setelah memeriksa pemilik akun, administrator dapat menyetujui permintaan dengan mengganti ID:
 
    ```sql
    update public.profiles
@@ -33,12 +42,13 @@ Aplikasi ini memakai Supabase Auth dan PostgreSQL untuk autentikasi dan penyimpa
    where id_himpunan = 'HIM-2026-001';
    ```
 
-   Jangan menambahkan pilihan role admin pada form publik. Perubahan role hanya dilakukan melalui Supabase sebagai administrator proyek.
+   Jangan mengubah `role` hanya berdasarkan pilihan pada form publik. Persetujuan harus dilakukan melalui Supabase sebagai administrator proyek.
 
 ## Catatan operasional
 
 - Login dan reset password memakai email Supabase Auth; ID Himpunan dipakai sebagai identitas profil.
 - Supabase Auth dapat meminta konfirmasi email sesuai pengaturan **Authentication > Providers > Email**.
 - Anggota hanya dapat melihat dan mengirim pembayaran iuran miliknya. Bendahara dapat mengelola transaksi, kategori, dan verifikasi iuran. Aturan ini ditegakkan di database dengan RLS dan fungsi database, bukan hanya dengan menyembunyikan elemen UI.
+- Setelah permintaan bendahara disetujui dan akun login ulang, bendahara dapat menambah dan mengoreksi transaksi, menambah kategori kas, serta memverifikasi pembayaran iuran.
 - Persetujuan iuran dan pencatatan transaksi kas terkait berjalan dalam satu fungsi database, sehingga tidak menyisakan transaksi sebagian jika terjadi kegagalan.
 - Saat URL/key belum diisi atau koneksi gagal, aplikasi menampilkan pesan yang dapat ditindaklanjuti dan tidak menjalankan login demo.

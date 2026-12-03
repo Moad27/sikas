@@ -105,6 +105,14 @@
                         <input type="text" id="reg-idhimpunan" required placeholder="Contoh: HIM-2026-005" class="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 focus:ring-2 focus:ring-brand-500 focus:outline-none">
                     </div>
                     <div>
+                        <label for="reg-role" class="block text-xs font-semibold text-slate-700 mb-1">Daftar sebagai</label>
+                        <select id="reg-role" required class="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 focus:ring-2 focus:ring-brand-500 focus:outline-none bg-white">
+                            <option value="anggota">Anggota</option>
+                            <option value="bendahara">Bendahara (perlu persetujuan admin)</option>
+                        </select>
+                        <p class="mt-1 text-[11px] text-slate-500">Akses bendahara diberikan setelah permintaan disetujui oleh administrator.</p>
+                    </div>
+                    <div>
                         <label class="block text-xs font-semibold text-slate-700 mb-1">Password Baru</label>
                         <input type="password" id="reg-pass" autocomplete="new-password" minlength="8" required placeholder="Minimal 8 karakter" class="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 focus:ring-2 focus:ring-brand-500 focus:outline-none">
                     </div>

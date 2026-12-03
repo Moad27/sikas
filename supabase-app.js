@@ -157,27 +157,52 @@
     async function handleRegister(event) {
         event.preventDefault();
         clearStatus();
+        const requestedRole = document.getElementById("reg-role").value;
+        let data;
         try {
-            const { data, error } = await requireSupabase().auth.signUp({
+            const result = await requireSupabase().auth.signUp({
                 email: document.getElementById("reg-email").value.trim(),
                 password: document.getElementById("reg-pass").value,
                 options: {
                     data: {
                         full_name: document.getElementById("reg-name").value.trim(),
-                        id_himpunan: document.getElementById("reg-idhimpunan").value.trim()
+                        id_himpunan: document.getElementById("reg-idhimpunan").value.trim(),
+                        requested_role: requestedRole
                     }
                 }
             });
-            if (error) throw error;
-            document.getElementById("form-register").reset();
-            if (data.session && data.user) {
-                await openUserSession(data.user);
-            } else {
-                switchAuthTab("login");
-                showStatus("Pendaftaran berhasil. Periksa email untuk konfirmasi akun, lalu masuk.", false);
-            }
+            if (result.error) throw result.error;
+            data = result.data;
         } catch (error) {
             showStatus("Pendaftaran gagal: " + errorMessage(error), true);
+            return;
+        }
+
+        document.getElementById("form-register").reset();
+        switchAuthTab("login");
+
+        let signOutWarning = "";
+        if (data.session) {
+            try {
+                const { error } = await requireSupabase().auth.signOut();
+                if (error) throw error;
+            } catch (error) {
+                signOutWarning = "Akun berhasil dibuat, tetapi sesi belum dapat ditutup. Silakan keluar dari sesi sebelum login.";
+            }
+        }
+
+        alert("Akun berhasil dibuat, lanjutkan login.");
+        if (signOutWarning) {
+            showStatus(signOutWarning, true);
+        } else if (!data.session) {
+            showStatus(
+                requestedRole === "bendahara"
+                    ? "Periksa email untuk konfirmasi akun. Permintaan akses bendahara menunggu persetujuan administrator."
+                    : "Periksa email untuk konfirmasi akun sebelum login.",
+                false
+            );
+        } else if (requestedRole === "bendahara") {
+            showStatus("Permintaan akses bendahara menunggu persetujuan administrator.", false);
         }
     }
 
