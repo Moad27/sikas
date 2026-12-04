@@ -53,7 +53,7 @@ Aplikasi ini memakai Supabase Auth dan PostgreSQL untuk autentikasi dan penyimpa
 
 ## Catatan operasional
 
-- Login dan reset password memakai email Supabase Auth; ID Himpunan dipakai sebagai identitas profil.
+- Login dan reset password memakai email Supabase Auth; ID Himpunan dipakai sebagai identitas profil dan dibuat otomatis saat form pendaftaran dibuka dengan format `HIM-1234-567`. Gunakan **Generate ulang** untuk membuat ID lain.
 - Supabase Auth dapat meminta konfirmasi email sesuai pengaturan **Authentication > Providers > Email**.
 - Anggota hanya dapat melihat dan mengirim pembayaran iuran miliknya. Bendahara dapat mengelola transaksi, kategori, dan verifikasi iuran. Aturan ini ditegakkan di database dengan RLS dan fungsi database, bukan hanya dengan menyembunyikan elemen UI.
 - Setelah akun bendahara mengonfirmasi email (jika diminta) dan login, bendahara dapat menambah dan mengoreksi transaksi, menambah kategori kas, serta memverifikasi pembayaran iuran.
