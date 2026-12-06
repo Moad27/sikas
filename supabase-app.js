@@ -600,11 +600,18 @@
         try {
             const query = requireSupabase().from("categories");
             const result = categoryId
-                ? await query.update(values).eq("id", Number(categoryId)).select("id").single()
-                : await query.insert(values).select("id").single();
+                ? await query.update(values).eq("id", Number(categoryId))
+                : await query.insert(values);
             const { error } = result;
             if (error) throw error;
             await refreshAppData();
+            if (categoryId && !categories.some(function (category) {
+                return String(category.id) === String(categoryId)
+                    && category.nama === values.name
+                    && category.jenis === values.type;
+            })) {
+                throw new Error("Perubahan tidak tersimpan. Terapkan kebijakan UPDATE kategori dari supabase/schema.sql di Supabase.");
+            }
             closeModalTambahKategori();
             document.getElementById("form-tambah-kategori").reset();
             showStatus(categoryId ? "Kategori berhasil diperbarui." : "Kategori berhasil ditambahkan.", false);
@@ -624,9 +631,7 @@
             const { error } = await requireSupabase()
                 .from("categories")
                 .delete()
-                .eq("id", Number(categoryId))
-                .select("id")
-                .single();
+                .eq("id", Number(categoryId));
             if (error) {
                 if (error.code === "23503") {
                     throw new Error("Kategori tidak dapat dihapus karena sudah digunakan pada transaksi.");
@@ -634,6 +639,11 @@
                 throw error;
             }
             await refreshAppData();
+            if (categories.some(function (category) {
+                return String(category.id) === String(categoryId);
+            })) {
+                throw new Error("Kategori tidak terhapus. Terapkan kebijakan DELETE kategori dari supabase/schema.sql di Supabase.");
+            }
             closeModalHapusKategori();
             showStatus("Kategori berhasil dihapus.", false);
         } catch (error) {
