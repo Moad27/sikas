@@ -177,6 +177,33 @@
         };
     }
 
+    function transactionDescription(transaction, iuranRows) {
+        const description = transaction.description || "";
+        const match = description.match(/^(Iuran Bulanan )(.+?)( - )([^\s@]+@[^\s@]+\.[^\s@]+)$/i);
+        if (!match) return description;
+
+        const candidates = iuranRows.filter(function (row) {
+            return row.period === match[2]
+                && row.paid_at === transaction.date
+                && Number(row.amount) === Number(transaction.amount)
+                && row.profiles
+                && row.profiles.full_name;
+        });
+        const exactMatch = candidates.find(function (row) {
+            return row.full_name.toLowerCase() === match[4].toLowerCase();
+        });
+        const names = Array.from(new Set(candidates.map(function (row) {
+            return row.profiles.full_name;
+        })));
+        const memberName = exactMatch
+            ? exactMatch.profiles.full_name
+            : names.length === 1 ? names[0] : null;
+
+        return memberName
+            ? match[1] + match[2] + match[3] + memberName
+            : description;
+    }
+
     async function loadProfile(authUser) {
         const { data, error } = await requireSupabase()
             .from("profiles")
@@ -192,12 +219,13 @@
 
     async function loadSupabaseData() {
         const supabase = requireSupabase();
-        const [categoryResult, transactionResult, iuranResult] = await Promise.all([
+        const [categoryResult, transactionResult, iuranResult, profileResult] = await Promise.all([
             supabase.from("categories").select("*").order("name"),
             supabase.from("transactions").select("*").order("date", { ascending: false }),
-            supabase.from("iuran").select("*").order("paid_at", { ascending: false })
+            supabase.from("iuran").select("*, profiles(full_name)").order("paid_at", { ascending: false }),
+            supabase.from("profiles").select("id, id_himpunan, full_name, role").order("full_name")
         ]);
-        const results = [categoryResult, transactionResult, iuranResult];
+        const results = [categoryResult, transactionResult, iuranResult, profileResult];
         const failed = results.find(function (result) { return result.error; });
         if (failed) {
             throw failed.error;
@@ -215,8 +243,9 @@
                 tanggal: row.date,
                 jenis: row.type,
                 kategori: categoryNames.get(String(row.category_id)) || "Kategori dihapus",
+                category_id: row.category_id,
                 nominal: Number(row.amount),
-                keterangan: row.description,
+                keterangan: transactionDescription(row, iuranResult.data),
                 pencatat: row.recorder_name,
                 status: "Approved",
                 bukti_url: row.proof_url
@@ -225,14 +254,24 @@
         iuranList = iuranResult.data.map(function (row) {
             return {
                 id: row.id,
+                user_id: row.user_id,
                 nama: row.full_name,
                 id_himpunan: row.id_himpunan,
                 periode: row.period,
                 nominal: Number(row.amount),
                 tgl: row.paid_at,
+                dibuat_pada: row.created_at,
                 catatan: row.note || "",
                 status: row.status,
                 bukti_url: row.proof_url
+            };
+        });
+        anggotaList = profileResult.data.map(function (row) {
+            return {
+                id: row.id,
+                id_himpunan: row.id_himpunan,
+                nama: row.full_name,
+                role: row.role
             };
         });
 
@@ -553,18 +592,52 @@
 
     async function handleSaveKategori(event) {
         event.preventDefault();
+        const categoryId = document.getElementById("kat-id").value;
+        const values = {
+            name: document.getElementById("kat-nama").value.trim(),
+            type: document.getElementById("kat-jenis").value
+        };
         try {
-            const { error } = await requireSupabase().from("categories").insert({
-                name: document.getElementById("kat-nama").value.trim(),
-                type: document.getElementById("kat-jenis").value
-            });
+            const query = requireSupabase().from("categories");
+            const result = categoryId
+                ? await query.update(values).eq("id", Number(categoryId)).select("id").single()
+                : await query.insert(values).select("id").single();
+            const { error } = result;
             if (error) throw error;
             await refreshAppData();
             closeModalTambahKategori();
             document.getElementById("form-tambah-kategori").reset();
-            clearStatus();
+            showStatus(categoryId ? "Kategori berhasil diperbarui." : "Kategori berhasil ditambahkan.", false);
         } catch (error) {
             showStatus("Gagal menyimpan kategori: " + errorMessage(error), true);
+        }
+    }
+
+    async function handleDeleteKategori() {
+        const categoryId = document.getElementById("hapus-kategori-id").value;
+        if (!categoryId) {
+            showStatus("Kategori yang akan dihapus tidak ditemukan.", true);
+            return;
+        }
+
+        try {
+            const { error } = await requireSupabase()
+                .from("categories")
+                .delete()
+                .eq("id", Number(categoryId))
+                .select("id")
+                .single();
+            if (error) {
+                if (error.code === "23503") {
+                    throw new Error("Kategori tidak dapat dihapus karena sudah digunakan pada transaksi.");
+                }
+                throw error;
+            }
+            await refreshAppData();
+            closeModalHapusKategori();
+            showStatus("Kategori berhasil dihapus.", false);
+        } catch (error) {
+            showStatus("Gagal menghapus kategori: " + errorMessage(error), true);
         }
     }
 
@@ -628,6 +701,7 @@
     window.rejectIuran = rejectIuran;
     window.handleSaveTransaksi = handleSaveTransaksi;
     window.handleSaveKategori = handleSaveKategori;
+    window.handleDeleteKategori = handleDeleteKategori;
     window.openModalBukti = openProofPreview;
     window.closeModalBukti = closeProofPreview;
     window.quickLogin = function () {

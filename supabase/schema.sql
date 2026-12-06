@@ -186,6 +186,37 @@ create policy "categories_insert_admin"
     on public.categories for insert to authenticated
     with check (public.current_user_role() = 'bendahara');
 
+drop policy if exists "categories_update_admin" on public.categories;
+create policy "categories_update_admin"
+    on public.categories for update to authenticated
+    using (public.current_user_role() = 'bendahara')
+    with check (public.current_user_role() = 'bendahara');
+
+drop policy if exists "categories_delete_admin" on public.categories;
+create policy "categories_delete_admin"
+    on public.categories for delete to authenticated
+    using (public.current_user_role() = 'bendahara');
+
+create or replace function public.prevent_used_category_type_change()
+returns trigger
+language plpgsql
+set search_path = public, pg_temp
+as $$
+begin
+    if new.type <> old.type and exists (
+        select 1 from public.transactions where category_id = old.id
+    ) then
+        raise exception 'Jenis kategori tidak dapat diubah karena sudah digunakan pada transaksi';
+    end if;
+    return new;
+end;
+$$;
+
+drop trigger if exists prevent_used_category_type_change on public.categories;
+create trigger prevent_used_category_type_change
+    before update of type on public.categories
+    for each row execute function public.prevent_used_category_type_change();
+
 drop policy if exists "transactions_read_authenticated" on public.transactions;
 create policy "transactions_read_authenticated"
     on public.transactions for select to authenticated
@@ -370,7 +401,8 @@ grant execute on function public.review_iuran(bigint, text) to authenticated;
 
 grant usage on schema public to authenticated;
 grant select on public.profiles, public.categories, public.transactions, public.iuran, public.audit_logs to authenticated;
-grant insert on public.categories, public.iuran to authenticated;
+grant insert, update, delete on public.categories to authenticated;
+grant insert on public.iuran to authenticated;
 grant usage, select on all sequences in schema public to authenticated;
 
 insert into public.categories (name, type) values

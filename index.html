@@ -548,35 +548,15 @@
                         <table class="w-full text-left text-sm text-slate-600">
                             <thead class="bg-slate-100/80 text-slate-700 uppercase text-[11px] font-semibold tracking-wider border-b border-slate-200">
                                 <tr>
-                                    <th class="py-3 px-4">ID Anggota</th>
+                                    <th class="py-3 px-4">ID Akun</th>
                                     <th class="py-3 px-4">Nama Lengkap</th>
-                                    <th class="py-3 px-4">ID Himpunan</th> <!-- POIN 4 -->
+                                    <th class="py-3 px-4">ID Himpunan</th>
                                     <th class="py-3 px-4">Role Sistem</th>
-                                    <th class="py-3 px-4">Status Iuran</th>
+                                    <th class="py-3 px-4">Status Iuran Terakhir</th>
                                 </tr>
                             </thead>
-                            <tbody class="divide-y divide-slate-100">
-                                <tr class="hover:bg-slate-50">
-                                    <td class="py-3 px-4 font-mono text-xs">ANG-001</td>
-                                    <td class="py-3 px-4 font-semibold text-slate-800">Ahmad Dahlan</td>
-                                    <td class="py-3 px-4 font-mono text-xs">HIM-2026-001</td>
-                                    <td class="py-3 px-4"><span class="bg-purple-100 text-purple-700 text-xs px-2 py-0.5 rounded font-semibold">Ketua / Verifikator</span></td>
-                                    <td class="py-3 px-4"><span class="text-emerald-600 text-xs font-semibold"><i class="fa-solid fa-check me-1"></i> Lunas</span></td>
-                                </tr>
-                                <tr class="hover:bg-slate-50">
-                                    <td class="py-3 px-4 font-mono text-xs">ANG-002</td>
-                                    <td class="py-3 px-4 font-semibold text-slate-800">Budi Santoso</td>
-                                    <td class="py-3 px-4 font-mono text-xs">HIM-2026-002</td>
-                                    <td class="py-3 px-4"><span class="bg-blue-100 text-blue-700 text-xs px-2 py-0.5 rounded font-semibold">Bendahara / Pencatat</span></td>
-                                    <td class="py-3 px-4"><span class="text-emerald-600 text-xs font-semibold"><i class="fa-solid fa-check me-1"></i> Lunas</span></td>
-                                </tr>
-                                <tr class="hover:bg-slate-50">
-                                    <td class="py-3 px-4 font-mono text-xs">ANG-003</td>
-                                    <td class="py-3 px-4 font-semibold text-slate-800">Siti Nurhaliza</td>
-                                    <td class="py-3 px-4 font-mono text-xs">HIM-2026-003</td>
-                                    <td class="py-3 px-4"><span class="bg-slate-100 text-slate-700 text-xs px-2 py-0.5 rounded font-semibold">Anggota / Member</span></td>
-                                    <td class="py-3 px-4"><span class="text-amber-600 text-xs font-semibold"><i class="fa-solid fa-clock me-1"></i> Menunggu Verifikasi</span></td>
-                                </tr>
+                            <tbody class="divide-y divide-slate-100" id="table-anggota-list">
+                                <!-- Loaded via Supabase -->
                             </tbody>
                         </table>
                     </div>
@@ -749,7 +729,7 @@
             <div class="bg-slate-900 text-white px-6 py-4 flex justify-between items-center">
                 <div class="flex items-center gap-2">
                     <i class="fa-solid fa-tags text-brand-400"></i>
-                    <h3 class="font-bold text-base">Tambah Kategori Kas</h3>
+                    <h3 id="modal-kategori-title" class="font-bold text-base">Tambah Kategori Kas</h3>
                 </div>
                 <button onclick="closeModalTambahKategori()" class="text-slate-400 hover:text-white transition">
                     <i class="fa-solid fa-xmark text-lg"></i>
@@ -757,6 +737,7 @@
             </div>
 
             <form id="form-tambah-kategori" onsubmit="handleSaveKategori(event)" class="p-6 space-y-4">
+                <input type="hidden" id="kat-id" value="">
                 <div>
                     <label class="block text-xs font-semibold text-slate-700 mb-1">Nama Kategori (`nama_kategori`) <span class="text-rose-500">*</span></label>
                     <input type="text" id="kat-nama" required placeholder="Misal: Dana Hibah FMIPA" class="w-full p-2.5 text-xs rounded-lg border border-slate-300 focus:ring-2 focus:ring-brand-500 focus:outline-none">
@@ -768,13 +749,34 @@
                         <option value="Pemasukan">Pemasukan (+)</option>
                         <option value="Pengeluaran">Pengeluaran (-)</option>
                     </select>
+                    <p id="kat-jenis-help" class="hidden mt-1 text-[11px] text-amber-700">Jenis tidak dapat diubah karena kategori sudah digunakan dalam transaksi.</p>
                 </div>
 
                 <div class="flex justify-end gap-2 pt-4 border-t border-slate-200">
                     <button type="button" onclick="closeModalTambahKategori()" class="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-lg transition">Batal</button>
-                    <button type="submit" class="px-4 py-2 text-xs font-semibold bg-brand-600 hover:bg-brand-700 text-white rounded-lg shadow-sm transition">Simpan Kategori</button>
+                    <button id="btn-simpan-kategori" type="submit" class="px-4 py-2 text-xs font-semibold bg-brand-600 hover:bg-brand-700 text-white rounded-lg shadow-sm transition">Simpan Kategori</button>
                 </div>
             </form>
+        </div>
+    </div>
+
+    <div id="modal-hapus-kategori" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+        <div class="bg-white rounded-2xl shadow-xl max-w-sm w-full overflow-hidden">
+            <div class="bg-rose-600 text-white px-6 py-4 flex justify-between items-center">
+                <h3 class="font-bold text-base">Hapus Kategori</h3>
+                <button type="button" onclick="closeModalHapusKategori()" class="text-rose-100 hover:text-white transition" aria-label="Tutup">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+            <div class="p-6 space-y-4">
+                <input type="hidden" id="hapus-kategori-id" value="">
+                <p class="text-sm text-slate-700">Yakin ingin menghapus kategori <strong id="hapus-kategori-nama"></strong>?</p>
+                <p class="text-xs text-amber-700">Kategori yang sudah dipakai pada transaksi tidak dapat dihapus.</p>
+                <div class="flex justify-end gap-2 border-t border-slate-200 pt-4">
+                    <button type="button" onclick="closeModalHapusKategori()" class="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-lg transition">Batal</button>
+                    <button type="button" onclick="handleDeleteKategori()" class="px-4 py-2 text-xs font-semibold bg-rose-600 hover:bg-rose-700 text-white rounded-lg transition">Hapus Kategori</button>
+                </div>
+            </div>
         </div>
     </div>
 
@@ -811,6 +813,7 @@
             { id: 202, nama: "Perlengkapan & ATK", jenis: "Pengeluaran" },
             { id: 203, nama: "Publikasi & Dekorasi", jenis: "Pengeluaran" }
         ];
+        let anggotaList = [];
 
         let transactions = [
             { id: "TRX-101", tanggal: "2026-03-25", jenis: "Pemasukan", kategori: "Iuran Anggota Wajib", nominal: 1500000, keterangan: "Penerimaan iuran bulanan anggota Maret 2026", pencatat: "Budi Santoso", status: "Approved", bukti_url: "https://placehold.co/400x500/e2e8f0/1e293b?text=Bukti+Transfer+Iuran" },
@@ -937,6 +940,7 @@
             renderDashboardTable();
             renderFullTransaksiTable();
             renderIuranTable();
+            renderAnggotaTable();
             renderKategoriLists();
             renderAuditTable();
             updateStats();
@@ -1106,6 +1110,59 @@
             });
         }
 
+        function renderAnggotaTable() {
+            const tbody = document.getElementById('table-anggota-list');
+            tbody.innerHTML = '';
+
+            if (anggotaList.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="5" class="py-6 text-center text-xs text-slate-400">Belum ada data anggota terdaftar.</td></tr>`;
+                return;
+            }
+
+            const latestIuranByUser = new Map();
+            iuranList.forEach(payment => {
+                const userId = String(payment.user_id || '');
+                if (!userId) return;
+                const previous = latestIuranByUser.get(userId);
+                const paymentTime = Date.parse(payment.dibuat_pada || payment.tgl) || 0;
+                const previousTime = previous
+                    ? Date.parse(previous.dibuat_pada || previous.tgl) || 0
+                    : -1;
+                if (!previous || paymentTime > previousTime) {
+                    latestIuranByUser.set(userId, payment);
+                }
+            });
+
+            anggotaList.forEach(member => {
+                const accountId = String(member.id || '');
+                const lastPayment = latestIuranByUser.get(accountId);
+                const period = lastPayment && lastPayment.periode
+                    ? ` · ${escapeHtml(lastPayment.periode)}`
+                    : '';
+                const role = member.role === 'bendahara'
+                    ? '<span class="bg-blue-100 text-blue-700 text-xs px-2 py-0.5 rounded font-semibold">Bendahara</span>'
+                    : '<span class="bg-slate-100 text-slate-700 text-xs px-2 py-0.5 rounded font-semibold">Anggota</span>';
+                let paymentStatus = '<span class="text-slate-500 text-xs font-semibold">Belum ada pembayaran</span>';
+                if (lastPayment && lastPayment.status === 'Approved') {
+                    paymentStatus = `<span class="text-emerald-600 text-xs font-semibold"><i class="fa-solid fa-check me-1"></i> Lunas${period}</span>`;
+                } else if (lastPayment && lastPayment.status === 'Pending') {
+                    paymentStatus = `<span class="text-amber-600 text-xs font-semibold"><i class="fa-solid fa-clock me-1"></i> Menunggu Verifikasi${period}</span>`;
+                } else if (lastPayment && lastPayment.status === 'Rejected') {
+                    paymentStatus = `<span class="text-rose-600 text-xs font-semibold"><i class="fa-solid fa-circle-xmark me-1"></i> Ditolak${period}</span>`;
+                }
+
+                tbody.innerHTML += `
+                    <tr class="hover:bg-slate-50">
+                        <td class="py-3 px-4 font-mono text-xs" title="${escapeHtml(accountId)}">${escapeHtml(accountId ? accountId.slice(0, 8).toUpperCase() : '-')}</td>
+                        <td class="py-3 px-4 font-semibold text-slate-800">${escapeHtml(member.nama || '-')}</td>
+                        <td class="py-3 px-4 font-mono text-xs">${escapeHtml(member.id_himpunan || '-')}</td>
+                        <td class="py-3 px-4">${role}</td>
+                        <td class="py-3 px-4">${paymentStatus}</td>
+                    </tr>
+                `;
+            });
+        }
+
         function renderKategoriLists() {
             const listMasuk = document.getElementById('list-kategori-masuk');
             const listKeluar = document.getElementById('list-kategori-keluar');
@@ -1116,7 +1173,15 @@
                 const li = `
                     <li class="py-2 flex justify-between items-center">
                         <span class="font-medium text-slate-700">${c.nama}</span>
-                        <span class="text-xs bg-slate-100 text-slate-600 px-2 py-0.5 rounded">ID: ${c.id}</span>
+                        <div class="flex items-center gap-2">
+                            <span class="text-xs bg-slate-100 text-slate-600 px-2 py-0.5 rounded">ID: ${c.id}</span>
+                            <button type="button" onclick="openModalEditKategori(${c.id})" title="Edit kategori" aria-label="Edit kategori" class="text-brand-600 hover:text-brand-800 px-1.5 py-1 rounded hover:bg-brand-50 transition">
+                                <i class="fa-solid fa-pen-to-square"></i>
+                            </button>
+                            <button type="button" onclick="openModalHapusKategori(${c.id})" title="Hapus kategori" aria-label="Hapus kategori" class="text-rose-600 hover:text-rose-800 px-1.5 py-1 rounded hover:bg-rose-50 transition">
+                                <i class="fa-solid fa-trash"></i>
+                            </button>
+                        </div>
                     </li>
                 `;
                 if(c.jenis === 'Pemasukan') listMasuk.innerHTML += li;
@@ -1279,21 +1344,60 @@
             closeModalTransaksi();
         }
 
-        // POIN 11: Tambah Kategori
+        // POIN 11: Kelola Kategori
         function handleSaveKategori(e) {
             e.preventDefault();
+            const id = document.getElementById('kat-id').value;
             const nama = document.getElementById('kat-nama').value;
             const jenis = document.getElementById('kat-jenis').value;
 
-            categories.push({
-                id: Math.floor(300 + Math.random() * 100),
-                nama: nama,
-                jenis: jenis
-            });
+            if (id) {
+                const category = categories.find(c => String(c.id) === id);
+                if (category) {
+                    category.nama = nama;
+                    category.jenis = jenis;
+                }
+            } else {
+                categories.push({
+                    id: Math.floor(300 + Math.random() * 100),
+                    nama: nama,
+                    jenis: jenis
+                });
+            }
 
             renderKategoriLists();
             closeModalTambahKategori();
             document.getElementById('form-tambah-kategori').reset();
+        }
+
+        function openModalEditKategori(id) {
+            const category = categories.find(c => String(c.id) === String(id));
+            if (!category) return;
+
+            const isUsed = transactions.some(t => String(t.category_id) === String(category.id));
+            document.getElementById('kat-id').value = category.id;
+            document.getElementById('kat-nama').value = category.nama;
+            document.getElementById('kat-jenis').value = category.jenis;
+            document.getElementById('kat-jenis').disabled = isUsed;
+            document.getElementById('kat-jenis-help').classList.toggle('hidden', !isUsed);
+            document.getElementById('modal-kategori-title').innerText = 'Edit Kategori Kas';
+            document.getElementById('btn-simpan-kategori').innerText = 'Simpan Perubahan';
+            document.getElementById('modal-kategori').classList.remove('hidden');
+        }
+
+        function openModalHapusKategori(id) {
+            const category = categories.find(c => String(c.id) === String(id));
+            if (!category) return;
+            document.getElementById('hapus-kategori-id').value = category.id;
+            document.getElementById('hapus-kategori-nama').textContent = category.nama;
+            document.getElementById('modal-hapus-kategori').classList.remove('hidden');
+        }
+
+        function handleDeleteKategori() {
+            const id = document.getElementById('hapus-kategori-id').value;
+            categories = categories.filter(c => String(c.id) !== id);
+            renderKategoriLists();
+            closeModalHapusKategori();
         }
 
         function filterTransaksi() {
@@ -1387,8 +1491,28 @@
         function closeModalTransaksi() { document.getElementById('modal-transaksi').classList.add('hidden'); }
         function openModalBayarIuran() { document.getElementById('modal-bayar-iuran').classList.remove('hidden'); }
         function closeModalBayarIuran() { document.getElementById('modal-bayar-iuran').classList.add('hidden'); }
-        function openModalTambahKategori() { document.getElementById('modal-kategori').classList.remove('hidden'); }
-        function closeModalTambahKategori() { document.getElementById('modal-kategori').classList.add('hidden'); }
+        function openModalTambahKategori() {
+            document.getElementById('form-tambah-kategori').reset();
+            document.getElementById('kat-id').value = '';
+            document.getElementById('kat-jenis').disabled = false;
+            document.getElementById('kat-jenis-help').classList.add('hidden');
+            document.getElementById('modal-kategori-title').innerText = 'Tambah Kategori Kas';
+            document.getElementById('btn-simpan-kategori').innerText = 'Simpan Kategori';
+            document.getElementById('modal-kategori').classList.remove('hidden');
+        }
+        function closeModalTambahKategori() {
+            document.getElementById('modal-kategori').classList.add('hidden');
+            document.getElementById('form-tambah-kategori').reset();
+            document.getElementById('kat-id').value = '';
+            document.getElementById('kat-jenis').disabled = false;
+            document.getElementById('kat-jenis-help').classList.add('hidden');
+            document.getElementById('modal-kategori-title').innerText = 'Tambah Kategori Kas';
+            document.getElementById('btn-simpan-kategori').innerText = 'Simpan Kategori';
+        }
+        function closeModalHapusKategori() {
+            document.getElementById('modal-hapus-kategori').classList.add('hidden');
+            document.getElementById('hapus-kategori-id').value = '';
+        }
         function openModalBukti(url) {
             proofPreviewRequest += 1;
             const image = document.getElementById('img-preview');
