@@ -34,19 +34,25 @@ Website ini menggunakan Python Flask sebagai backend, MySQL untuk penyimpanan, d
 
 ## Admin Master dan akun bendahara
 
-Untuk pemasangan baru, schema MySQL sudah mendukung role `admin_master`. Untuk database yang sudah ada, cadangkan database lalu jalankan migrasi satu kali:
+Untuk pemasangan baru, schema MySQL sudah mendukung role `admin_master` dan username. Untuk database lama, cadangkan database terlebih dahulu. Jika role Admin Master belum tersedia, jalankan migrasi role:
 
 ```powershell
 cmd /c "mysql -u root -p sikas < mysql_migration_admin_master.sql"
 ```
 
-Buat akun Admin Master pertama dari terminal lokal tepercaya. Perintah ini meminta nama, email, ID Himpunan, dan password secara interaktif; password tidak ditampilkan dan tidak bisa dibuat lewat pendaftaran website:
+Untuk database lama yang sudah memiliki role Admin Master, pilih database yang benar terlebih dahulu lalu jalankan migrasi username satu kali. Jangan jalankan migrasi ini pada database baru yang sudah dibuat dari `mysql_schema.sql`:
 
 ```powershell
-flask --app app create-master-admin
+cmd /c "mysql -u root -p sikas < mysql_migration_admin_username.sql"
 ```
 
-Admin Master dibatasi untuk membuat akun bendahara dan mengganti password akun anggota/bendahara. Admin Master tidak dapat melihat atau mengubah data kas, iuran, kategori, maupun akun Admin Master lain. Pendaftaran publik tetap hanya membuat akun anggota. Password yang diganti akan mengakhiri sesi lama akun tersebut.
+Buat akun Admin Master pertama dari terminal tepercaya. Akun dapat masuk menggunakan username atau email. Perintah ini meminta username, email pemulihan, nama, ID Himpunan, dan password secara interaktif; password diminta dua kali dan tidak ditampilkan. Gunakan password acak yang unik dan minimal 12 karakter. Akun tidak dibuat otomatis dan tidak memakai password bawaan:
+
+```powershell
+python -m flask --app app create-master-admin
+```
+
+Admin Master dapat masuk dengan username atau email, membuat akun bendahara, dan mengganti password akun anggota/bendahara. Admin Master tidak dapat melihat atau mengubah data kas, iuran, kategori, maupun akun Admin Master lain. Pendaftaran publik tetap hanya membuat akun anggota. Password yang diganti akan mengakhiri sesi lama akun tersebut.
 
 ## Deploy ke Railway
 
@@ -68,10 +74,10 @@ Admin Master dibatasi untuk membuat akun bendahara dan mengganti password akun a
 
    Buat nilai secret dengan `python -c "import secrets; print(secrets.token_hex(32))"`. Jangan memasukkan `.env` ke GitHub.
 4. Tambahkan **Volume** ke service aplikasi dan gunakan mount path `/data`. Aplikasi otomatis membaca `RAILWAY_VOLUME_MOUNT_PATH` dan menyimpan upload di sana. Jangan menghapus volume jika ingin mempertahankan file bukti.
-5. Impor `mysql_schema.sql` ke database Railway satu kali sebelum menggunakan aplikasi. Setelah deploy, jalankan `railway ssh` pada service aplikasi lalu `flask --app app create-master-admin` untuk membuat akun admin pertama.
+5. Untuk database baru, impor `mysql_schema.sql` satu kali. Untuk database lama, pilih database aktif yang benar, lalu jalankan `mysql_migration_admin_master.sql` jika role Admin Master belum tersedia dan jalankan `mysql_migration_admin_username.sql` untuk menambahkan kolom username. Setelah deploy, jalankan `railway ssh` pada service aplikasi lalu `python -m flask --app app create-master-admin`; ikuti prompt untuk membuat akun dengan username `admin` dan password unik minimal 12 karakter.
 6. Generate domain publik Railway, lalu buka domain tersebut.
 
-Jika sudah memiliki database MySQL SI-KAS, cadangkan dahulu dan jalankan `mysql_migration_admin_master.sql` sebagai pengganti schema awal. File yang masih tersimpan di komputer lokal tidak otomatis ikut terunggah; pindahkan file dan backup database secara terpisah jika ingin mempertahankan data lama.
+Jika sudah memiliki database MySQL SI-KAS, jangan impor ulang schema awal. Cadangkan database; jalankan `mysql_migration_admin_master.sql` hanya jika role Admin Master belum tersedia, lalu jalankan `mysql_migration_admin_username.sql` jika kolom username belum ada. File yang masih tersimpan di komputer lokal tidak otomatis ikut terunggah; pindahkan file dan backup database secara terpisah jika ingin mempertahankan data lama.
 
 ### Membuat tabel MySQL di Railway
 
@@ -114,6 +120,8 @@ Schema tidak memilih nama database sendiri agar tabel dibuat pada database yang 
    ```
 
    Pastikan `profiles`, `categories`, `transactions`, `iuran`, dan `audit_logs` muncul. Schema juga membuat kategori awal. Tidak perlu menjalankan migration admin master pada database baru.
+
+Untuk database lama, gunakan `source C:/sikas/mysql_migration_admin_master.sql;` jika role Admin Master belum tersedia, kemudian `source C:/sikas/mysql_migration_admin_username.sql;`. Pastikan database yang benar sudah dipilih dengan `USE nama_database;` sebelum menjalankan migrasi.
 
 ## Konfigurasi dan operasi
 

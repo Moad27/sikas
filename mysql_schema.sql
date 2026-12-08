@@ -1,5 +1,6 @@
 CREATE TABLE IF NOT EXISTS profiles (
     id CHAR(36) NOT NULL PRIMARY KEY,
+    username VARCHAR(32) NULL UNIQUE,
     email VARCHAR(254) NOT NULL UNIQUE,
     password_hash VARCHAR(255) NOT NULL,
     id_himpunan VARCHAR(30) NOT NULL UNIQUE,

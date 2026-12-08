@@ -263,18 +263,24 @@ def handle_unexpected_error(error):
 @app.cli.command("create-master-admin")
 def create_master_admin():
     """Create the first admin master account from a trusted local terminal."""
+    username = click.prompt("Username admin master", default="admin").strip().lower()
     email = click.prompt("Email admin master").strip().lower()
     full_name = click.prompt("Nama lengkap admin master").strip()
     member_id = click.prompt("ID Himpunan (format HIM-1234-567)").strip()
-    password = getpass("Password admin master (minimal 8 karakter): ")
+    password = getpass("Password admin master (minimal 12 karakter): ")
+    password_confirmation = getpass("Ulangi password admin master: ")
+    if not re.fullmatch(r"[a-z0-9_]{3,32}", username):
+        raise click.ClickException("Username hanya boleh berisi huruf kecil, angka, dan garis bawah (3-32 karakter).")
     if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email):
         raise click.ClickException("Format email tidak valid.")
     if not full_name or len(full_name) > 150:
         raise click.ClickException("Nama wajib diisi dan maksimal 150 karakter.")
     if not re.fullmatch(r"HIM-\d{4}-\d{3}", member_id):
         raise click.ClickException("ID Himpunan harus berformat HIM-1234-567.")
-    if len(password) < 8:
-        raise click.ClickException("Password minimal 8 karakter.")
+    if len(password) < 12:
+        raise click.ClickException("Password admin master minimal 12 karakter.")
+    if password != password_confirmation:
+        raise click.ClickException("Konfirmasi password tidak cocok.")
 
     with database() as connection:
         with connection.cursor() as cursor:
@@ -287,11 +293,18 @@ def create_master_admin():
                 if cursor.fetchone():
                     raise click.ClickException("Admin master sudah tersedia.")
                 cursor.execute(
+                    "SELECT id FROM profiles WHERE username = %s OR email = %s LIMIT 1",
+                    (username, email),
+                )
+                if cursor.fetchone():
+                    raise click.ClickException("Username atau email sudah digunakan akun lain.")
+                cursor.execute(
                     """INSERT INTO profiles
-                       (id, email, password_hash, id_himpunan, full_name, role)
-                       VALUES (%s, %s, %s, %s, %s, 'admin_master')""",
+                       (id, username, email, password_hash, id_himpunan, full_name, role)
+                       VALUES (%s, %s, %s, %s, %s, %s, 'admin_master')""",
                     (
                         str(uuid.uuid4()),
+                        username,
                         email,
                         generate_password_hash(password),
                         member_id,
@@ -341,16 +354,21 @@ def register():
 @app.post("/api/auth/login")
 def login():
     body = json_body()
-    email = required_text(body.get("email"), "Email", 254).lower()
+    identifier = required_text(
+        body.get("identifier", body.get("email")), "Email atau username", 254
+    ).lower()
     password = body.get("password")
     if not isinstance(password, str):
-        raise ApiError("Email atau password salah.", 401)
+        raise ApiError("Email/username atau password salah.", 401)
     with database() as connection:
         with connection.cursor() as cursor:
-            cursor.execute("SELECT * FROM profiles WHERE email = %s", (email,))
+            cursor.execute(
+                "SELECT * FROM profiles WHERE email = %s OR username = %s LIMIT 1",
+                (identifier, identifier),
+            )
             user = cursor.fetchone()
     if not user or not check_password_hash(user["password_hash"], password):
-        raise ApiError("Email atau password salah.", 401)
+        raise ApiError("Email/username atau password salah.", 401)
     session.clear()
     session["user_id"] = user["id"]
     session["session_version"] = user["session_version"]

@@ -1,5 +1,3 @@
-USE sikas;
-
 ALTER TABLE profiles
     MODIFY COLUMN role ENUM('anggota', 'bendahara', 'admin_master')
     NOT NULL DEFAULT 'anggota',

@@ -1,0 +1,2 @@
+ALTER TABLE profiles
+    ADD COLUMN username VARCHAR(32) NULL UNIQUE AFTER id;

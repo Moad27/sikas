@@ -183,7 +183,7 @@
             const result = await api("/api/auth/login", {
                 method: "POST",
                 body: JSON.stringify({
-                    email: document.getElementById("login-username").value.trim(),
+                    identifier: document.getElementById("login-username").value.trim(),
                     password: document.getElementById("login-password").value
                 })
             });
