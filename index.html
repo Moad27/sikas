@@ -40,7 +40,7 @@
     </style>
 </head>
 <body class="bg-slate-50 font-sans text-slate-800 antialiased h-screen overflow-hidden">
-    <div id="supabase-status" role="status" aria-live="polite" class="hidden fixed top-3 left-1/2 -translate-x-1/2 z-[100] w-[calc(100%-1.5rem)] max-w-md rounded-lg border px-3 py-2 text-xs shadow-lg"></div>
+    <div id="backend-status" role="status" aria-live="polite" class="hidden fixed top-3 left-1/2 -translate-x-1/2 z-[100] w-[calc(100%-1.5rem)] max-w-md rounded-lg border px-3 py-2 text-xs shadow-lg"></div>
 
     <!-- ========================================================= -->
     <!-- 1. HALAMAN LOGIN, REGISTER & LUPA PASSWORD (POIN 4, 5, 10)-->
@@ -108,18 +108,7 @@
                         </div>
                         <p class="mt-1 text-[11px] text-slate-500">ID dibuat otomatis dengan format HIM-1234-567.</p>
                     </div>
-                    <div>
-                        <label for="reg-role" class="block text-xs font-semibold text-slate-700 mb-1">Daftar sebagai</label>
-                        <select id="reg-role" onchange="toggleBendaharaInvite()" required class="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 focus:ring-2 focus:ring-brand-500 focus:outline-none bg-white">
-                            <option value="anggota">Anggota</option>
-                            <option value="bendahara">Bendahara (kode undangan)</option>
-                        </select>
-                    </div>
-                    <div id="reg-bendahara-invite-wrap" class="hidden">
-                        <label for="reg-bendahara-invite" class="block text-xs font-semibold text-slate-700 mb-1">Kode Undangan Bendahara</label>
-                        <input type="password" id="reg-bendahara-invite" autocomplete="off" minlength="32" placeholder="Masukkan kode undangan" class="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 focus:ring-2 focus:ring-brand-500 focus:outline-none">
-                        <p class="mt-1 text-[11px] text-slate-500">Kode hanya bisa digunakan sekali dan langsung mengaktifkan role bendahara.</p>
-                    </div>
+                    <p class="text-[11px] text-slate-500">Pendaftaran mandiri hanya untuk anggota. Akun bendahara dibuat oleh Admin Master.</p>
                     <div>
                         <label class="block text-xs font-semibold text-slate-700 mb-1">Password Baru</label>
                         <input type="password" id="reg-pass" autocomplete="new-password" minlength="8" required placeholder="Minimal 8 karakter" class="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 focus:ring-2 focus:ring-brand-500 focus:outline-none">
@@ -131,7 +120,7 @@
 
                 <!-- Form 3: Lupa Password (POIN 10) -->
                 <form id="form-forgot" onsubmit="handleForgot(event)" class="space-y-3 hidden">
-                    <p class="text-xs text-slate-500 leading-relaxed">Masukkan email akun Anda. Supabase akan mengirim tautan untuk mengatur ulang password.</p>
+                    <p class="text-xs text-slate-500 leading-relaxed">Masukkan email akun Anda. Tautan reset akan dikirim jika email terdaftar.</p>
                     <div>
                         <label class="block text-xs font-semibold text-slate-700 mb-1">Email</label>
                         <input type="email" id="forgot-email" autocomplete="email" required placeholder="nama@email.com" class="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 focus:ring-2 focus:ring-brand-500 focus:outline-none">
@@ -183,37 +172,42 @@
                 <nav class="p-4 space-y-1.5 text-sm font-medium">
                     <div class="px-3 pb-2 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Menu Utama</div>
                     
-                    <a href="#" onclick="switchTab('dashboard')" id="nav-dashboard" class="nav-item flex items-center gap-3 px-3 py-2.5 rounded-lg bg-brand-600 text-white shadow-sm transition">
+                    <a href="#" onclick="switchTab('dashboard')" id="nav-dashboard" class="nav-item workspace-only flex items-center gap-3 px-3 py-2.5 rounded-lg bg-brand-600 text-white shadow-sm transition">
                         <i class="fa-solid fa-chart-pie w-5 text-center"></i>
                         <span>Dashboard</span>
                     </a>
 
-                    <a href="#" onclick="switchTab('transaksi')" id="nav-transaksi" class="nav-item flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-slate-800 hover:text-white transition text-slate-400 admin-only">
+                    <a href="#" onclick="switchTab('transaksi')" id="nav-transaksi" class="nav-item workspace-only flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-slate-800 hover:text-white transition text-slate-400 admin-only">
                         <i class="fa-solid fa-money-bill-transfer w-5 text-center"></i>
                         <span>Transaksi Kas</span>
                     </a>
 
-                    <a href="#" onclick="switchTab('iuran')" id="nav-iuran" class="nav-item flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-slate-800 hover:text-white transition text-slate-400">
+                    <a href="#" onclick="switchTab('iuran')" id="nav-iuran" class="nav-item workspace-only flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-slate-800 hover:text-white transition text-slate-400">
                         <i class="fa-solid fa-hand-holding-dollar w-5 text-center"></i>
                         <span class="flex-1" id="nav-iuran-text">Konfirmasi Iuran</span>
                         <span id="badge-iuran" class="bg-amber-500 text-slate-950 text-xs px-2 py-0.5 rounded-full font-bold admin-only">3</span>
                     </a>
 
-                    <div class="pt-4 px-3 pb-2 text-[11px] font-semibold text-slate-500 uppercase tracking-wider admin-only">Master Data</div>
+                    <div class="pt-4 px-3 pb-2 text-[11px] font-semibold text-slate-500 uppercase tracking-wider admin-only workspace-only">Master Data</div>
 
-                    <a href="#" onclick="switchTab('kategori')" id="nav-kategori" class="nav-item flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-slate-800 hover:text-white transition text-slate-400 admin-only">
+                    <a href="#" onclick="switchTab('kategori')" id="nav-kategori" class="nav-item workspace-only flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-slate-800 hover:text-white transition text-slate-400 admin-only">
                         <i class="fa-solid fa-tags w-5 text-center"></i>
                         <span>Data Kategori</span>
                     </a>
 
-                    <a href="#" onclick="switchTab('anggota')" id="nav-anggota" class="nav-item flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-slate-800 hover:text-white transition text-slate-400 admin-only">
+                    <a href="#" onclick="switchTab('anggota')" id="nav-anggota" class="nav-item workspace-only flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-slate-800 hover:text-white transition text-slate-400 admin-only">
                         <i class="fa-solid fa-users w-5 text-center"></i>
                         <span>Anggota Organisasi</span>
                     </a>
 
-                    <a href="#" onclick="switchTab('audit')" id="nav-audit" class="nav-item flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-slate-800 hover:text-white transition text-slate-400 admin-only">
+                    <a href="#" onclick="switchTab('audit')" id="nav-audit" class="nav-item workspace-only flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-slate-800 hover:text-white transition text-slate-400 admin-only">
                         <i class="fa-solid fa-clock-rotate-left w-5 text-center"></i>
                         <span>Riwayat Audit</span>
+                    </a>
+
+                    <a href="#" onclick="switchTab('master-admin')" id="nav-master-admin" class="nav-item master-only hidden flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-slate-800 hover:text-white transition text-slate-400">
+                        <i class="fa-solid fa-user-shield w-5 text-center"></i>
+                        <span>Kelola Akun</span>
                     </a>
                 </nav>
             </div>
@@ -253,7 +247,7 @@
                 </div>
 
                 <div class="flex items-center gap-3">
-                    <button id="btn-top-transaksi" onclick="openModalTransaksi()" class="bg-brand-600 hover:bg-brand-700 text-white text-sm font-medium px-3.5 py-2 rounded-lg transition flex items-center gap-2 shadow-sm admin-only">
+                    <button id="btn-top-transaksi" onclick="openModalTransaksi()" class="bg-brand-600 hover:bg-brand-700 text-white text-sm font-medium px-3.5 py-2 rounded-lg transition flex items-center gap-2 shadow-sm admin-only workspace-only">
                         <i class="fa-solid fa-plus text-xs"></i>
                         <span>Catat Transaksi</span>
                     </button>
@@ -266,8 +260,72 @@
             <!-- MAIN CONTENT AREA -->
             <main class="flex-1 overflow-y-auto p-4 md:p-6 space-y-6">
 
+                <section id="page-master-admin" class="page-content hidden space-y-4">
+                    <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+                        <h2 class="text-lg font-bold text-slate-800">Kelola Akun</h2>
+                        <p class="text-xs text-slate-500">Admin Master hanya dapat membuat akun bendahara dan mengganti password anggota atau bendahara.</p>
+                    </div>
+
+                    <div class="grid grid-cols-1 xl:grid-cols-2 gap-4">
+                        <form id="form-master-bendahara" onsubmit="handleCreateBendahara(event)" class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm space-y-4">
+                            <div>
+                                <h3 class="font-bold text-slate-800">Buat Akun Bendahara</h3>
+                                <p class="text-xs text-slate-500 mt-1">Akun baru langsung memiliki akses bendahara.</p>
+                            </div>
+                            <label class="block text-xs font-semibold text-slate-700">Nama Lengkap
+                                <input id="master-bendahara-name" required maxlength="150" class="mt-1 w-full px-3 py-2 text-xs rounded-lg border border-slate-300">
+                            </label>
+                            <label class="block text-xs font-semibold text-slate-700">Email
+                                <input id="master-bendahara-email" type="email" required maxlength="254" class="mt-1 w-full px-3 py-2 text-xs rounded-lg border border-slate-300">
+                            </label>
+                            <label class="block text-xs font-semibold text-slate-700">ID Himpunan
+                                <input id="master-bendahara-member-id" required pattern="HIM-[0-9]{4}-[0-9]{3}" placeholder="HIM-1234-567" class="mt-1 w-full px-3 py-2 text-xs rounded-lg border border-slate-300">
+                            </label>
+                            <label class="block text-xs font-semibold text-slate-700">Password Awal
+                                <input id="master-bendahara-password" type="password" required minlength="8" autocomplete="new-password" class="mt-1 w-full px-3 py-2 text-xs rounded-lg border border-slate-300">
+                            </label>
+                            <button type="submit" class="px-4 py-2 text-xs font-semibold bg-brand-600 hover:bg-brand-700 text-white rounded-lg">Buat Akun Bendahara</button>
+                        </form>
+
+                        <form id="form-master-password" onsubmit="handleChangeUserPassword(event)" class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm space-y-4">
+                            <div>
+                                <h3 class="font-bold text-slate-800">Ganti Password Anggota / Bendahara</h3>
+                                <p class="text-xs text-slate-500 mt-1">Password baru minimal 8 karakter. Sesi akun terkait akan diakhiri.</p>
+                            </div>
+                            <label class="block text-xs font-semibold text-slate-700">Pilih Akun
+                                <select id="master-password-user" required class="mt-1 w-full px-3 py-2 text-xs rounded-lg border border-slate-300 bg-white">
+                                    <option value="">Memuat akun...</option>
+                                </select>
+                            </label>
+                            <label class="block text-xs font-semibold text-slate-700">Password Baru
+                                <input id="master-new-password" type="password" required minlength="8" autocomplete="new-password" class="mt-1 w-full px-3 py-2 text-xs rounded-lg border border-slate-300">
+                            </label>
+                            <button type="submit" class="px-4 py-2 text-xs font-semibold bg-amber-600 hover:bg-amber-700 text-white rounded-lg">Ganti Password</button>
+                        </form>
+                    </div>
+
+                    <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+                        <div class="p-4 border-b border-slate-200">
+                            <h3 class="font-bold text-slate-800">Akun Anggota dan Bendahara</h3>
+                        </div>
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left text-sm text-slate-600">
+                                <thead class="bg-slate-100 text-slate-700 uppercase text-[11px] font-semibold">
+                                    <tr>
+                                        <th class="py-3 px-4">Nama</th>
+                                        <th class="py-3 px-4">Email</th>
+                                        <th class="py-3 px-4">ID Himpunan</th>
+                                        <th class="py-3 px-4">Role</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="table-master-users" class="divide-y divide-slate-100"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+
                 <!-- PAGE SECTION: DASHBOARD -->
-                <div id="page-dashboard" class="page-content space-y-6">
+                <div id="page-dashboard" class="page-content workspace-only space-y-6">
                     
                     <!-- Filter Bulanan Kas (POIN 2) -->
                     <div class="bg-white p-3.5 rounded-xl border border-slate-200 flex flex-wrap items-center justify-between gap-3 shadow-sm">
@@ -556,7 +614,7 @@
                                 </tr>
                             </thead>
                             <tbody class="divide-y divide-slate-100" id="table-anggota-list">
-                                <!-- Loaded via Supabase -->
+                                <!-- Data dimuat dari backend Flask -->
                             </tbody>
                         </table>
                     </div>
@@ -804,51 +862,21 @@
         let currentUser = null;
         let proofPreviewRequest = 0;
 
-        // DATA STATE DUMMY
-        let categories = [
-            { id: 101, nama: "Iuran Anggota Wajib", jenis: "Pemasukan" },
-            { id: 102, nama: "Sponsor / Donatur", jenis: "Pemasukan" },
-            { id: 103, nama: "Dana Hibah Fakultas", jenis: "Pemasukan" },
-            { id: 201, nama: "Konsumsi Acara & Rapat", jenis: "Pengeluaran" },
-            { id: 202, nama: "Perlengkapan & ATK", jenis: "Pengeluaran" },
-            { id: 203, nama: "Publikasi & Dekorasi", jenis: "Pengeluaran" }
-        ];
+        let categories = [];
         let anggotaList = [];
+        let masterUsers = [];
 
-        let transactions = [
-            { id: "TRX-101", tanggal: "2026-03-25", jenis: "Pemasukan", kategori: "Iuran Anggota Wajib", nominal: 1500000, keterangan: "Penerimaan iuran bulanan anggota Maret 2026", pencatat: "Budi Santoso", status: "Approved", bukti_url: "https://placehold.co/400x500/e2e8f0/1e293b?text=Bukti+Transfer+Iuran" },
-            { id: "TRX-102", tanggal: "2026-03-24", jenis: "Pengeluaran", kategori: "Konsumsi Acara & Rapat", nominal: 450000, keterangan: "Beli konsumsi rapat pleno pengurus harian", pencatat: "Budi Santoso", status: "Approved", bukti_url: "https://placehold.co/400x500/e2e8f0/1e293b?text=Nota+Struk+Makanan" },
-            { id: "TRX-103", tanggal: "2026-03-20", jenis: "Pengeluaran", kategori: "Perlengkapan & ATK", nominal: 200000, keterangan: "Pembelian kertas A4 & stempel organisasi", pencatat: "Budi Santoso", status: "Approved", bukti_url: "https://placehold.co/400x500/e2e8f0/1e293b?text=Kuitansi+Toko+ATK" },
-            { id: "TRX-104", tanggal: "2026-03-18", jenis: "Pemasukan", kategori: "Sponsor / Donatur", nominal: 3700000, keterangan: "Dana Sponsorship dari Bank Mitra", pencatat: "Budi Santoso", status: "Approved", bukti_url: "https://placehold.co/400x500/e2e8f0/1e293b?text=Bukti+Transfer+Bank" }
-        ];
-
-        let iuranList = [
-            { id: 1, nama: "Siti Nurhaliza", id_himpunan: "HIM-2026-003", periode: "Maret 2026", nominal: 50000, tgl: "2026-03-27", catatan: "Iuran rutin via QRIS Himasta", status: "Pending" },
-            { id: 2, nama: "Rizky Ramadhan", id_himpunan: "HIM-2026-004", periode: "Maret 2026", nominal: 50000, tgl: "2026-03-26", catatan: "Transfer Mandiri", status: "Pending" },
-            { id: 3, nama: "Dewi Lestari", id_himpunan: "HIM-2026-005", periode: "Maret 2026", nominal: 50000, tgl: "2026-03-26", catatan: "Kas Tunai", status: "Pending" }
-        ];
-
-        let auditLogs = [
-            { waktu: "2026-03-28 14:20", pengubah: "Budi Santoso", id_trx: "TRX-102", aksi: "UPDATE", nilai_lama: 450000, nilai_baru: 500000, catatan: "Penyesuaian nota stempel fisik konsumsi rapat" }
-        ];
+        let transactions = [];
+        let iuranList = [];
+        let auditLogs = [];
 
         window.onload = function() {
             document.getElementById('tanggal').value = new Date().toISOString().split('T')[0];
             document.getElementById('iuran-tanggal').value = new Date().toISOString().split('T')[0];
             populateCategorySelect();
-            toggleBendaharaInvite();
         };
 
         // 1. AUTHENTICATION LOGIC (POIN 10)
-        function toggleBendaharaInvite() {
-            const isBendahara = document.getElementById('reg-role').value === 'bendahara';
-            const inviteWrap = document.getElementById('reg-bendahara-invite-wrap');
-            const inviteInput = document.getElementById('reg-bendahara-invite');
-            inviteWrap.classList.toggle('hidden', !isBendahara);
-            inviteInput.required = isBendahara;
-            if (!isBendahara) inviteInput.value = '';
-        }
-
         function generateIdHimpunan() {
             const randomDigits = length => Math.floor(Math.random() * (10 ** length)).toString().padStart(length, '0');
             document.getElementById('reg-idhimpunan').value = `HIM-${randomDigits(4)}-${randomDigits(3)}`;
@@ -876,43 +904,19 @@
             }
         }
 
-        function quickLogin(role) {
-            if (role === 'bendahara') {
-                currentUser = { name: "Budi Santoso", id_himpunan: "HIM-2026-002", role: "bendahara", roleTitle: "Bendahara Utama (HIMASTA)", avatar: "BD" };
-            } else {
-                currentUser = { name: "Siti Nurhaliza", id_himpunan: "HIM-2026-003", role: "anggota", roleTitle: "Anggota Himasta", avatar: "SN" };
-            }
-            initAppWithUser();
-        }
-
         function handleManualLogin(e) {
             e.preventDefault();
-            const idHimpunan = document.getElementById('login-username').value;
-            const role = document.getElementById('login-role').value;
-
-            currentUser = {
-                name: idHimpunan,
-                id_himpunan: idHimpunan,
-                role: role,
-                roleTitle: role === 'bendahara' ? 'Bendahara Utama (HIMASTA)' : 'Anggota Himasta',
-                avatar: idHimpunan.substring(0, 2).toUpperCase()
-            };
-            initAppWithUser();
+            alert('Backend Flask belum tersedia. Jalankan aplikasi melalui python app.py.');
         }
 
         function handleRegister(e) {
             e.preventDefault();
-            const name = document.getElementById('reg-name').value;
-            const idHimpunan = document.getElementById('reg-idhimpunan').value;
-            alert(`Akun baru untuk ${name} (${idHimpunan}) berhasil dibuat! Silakan masuk.`);
-            switchAuthTab('login');
+            alert('Backend Flask belum tersedia. Jalankan aplikasi melalui python app.py.');
         }
 
         function handleForgot(e) {
             e.preventDefault();
-            const idHimpunan = document.getElementById('forgot-idhimpunan').value;
-            alert(`Instruksi reset password untuk ${idHimpunan} telah dikirimkan ke Bendahara.`);
-            switchAuthTab('login');
+            alert('Backend Flask belum tersedia. Jalankan aplikasi melalui python app.py.');
         }
 
         function initAppWithUser() {
@@ -922,6 +926,18 @@
             document.getElementById('user-display-name').innerText = currentUser.name;
             document.getElementById('user-display-role').innerText = currentUser.roleTitle;
             document.getElementById('user-avatar').innerText = currentUser.avatar;
+
+            document.querySelectorAll('.workspace-only').forEach(el => el.classList.remove('hidden'));
+            document.querySelectorAll('.master-only').forEach(el => el.classList.add('hidden'));
+            document.querySelectorAll('.admin-only').forEach(el => el.classList.remove('hidden'));
+
+            if (currentUser.role === 'admin_master') {
+                document.querySelectorAll('.workspace-only').forEach(el => el.classList.add('hidden'));
+                document.querySelectorAll('.admin-only').forEach(el => el.classList.add('hidden'));
+                document.querySelectorAll('.master-only').forEach(el => el.classList.remove('hidden'));
+                switchTab('master-admin');
+                return;
+            }
 
             // UI Adjustments berdasarkan Role (POIN 8)
             if (currentUser.role === 'anggota') {
@@ -1160,6 +1176,35 @@
                         <td class="py-3 px-4">${paymentStatus}</td>
                     </tr>
                 `;
+            });
+        }
+
+        function renderMasterUsers() {
+            const select = document.getElementById('master-password-user');
+            const tbody = document.getElementById('table-master-users');
+            select.innerHTML = '<option value="">Pilih akun</option>';
+            tbody.innerHTML = '';
+
+            if (masterUsers.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="4" class="py-5 text-center text-xs text-slate-400">Belum ada akun anggota atau bendahara.</td></tr>';
+                return;
+            }
+
+            masterUsers.forEach(user => {
+                const label = `${user.nama} — ${user.role === 'bendahara' ? 'Bendahara' : 'Anggota'} (${user.email})`;
+                const option = document.createElement('option');
+                option.value = user.id;
+                option.textContent = label;
+                select.appendChild(option);
+
+                const row = document.createElement('tr');
+                row.innerHTML = `
+                    <td class="py-3 px-4 font-semibold">${escapeHtml(user.nama)}</td>
+                    <td class="py-3 px-4 text-xs">${escapeHtml(user.email)}</td>
+                    <td class="py-3 px-4 font-mono text-xs">${escapeHtml(user.id_himpunan)}</td>
+                    <td class="py-3 px-4 text-xs">${user.role === 'bendahara' ? 'Bendahara' : 'Anggota'}</td>
+                `;
+                tbody.appendChild(row);
             });
         }
 
@@ -1551,7 +1596,7 @@
                 image.src = path;
                 image.classList.remove('hidden');
             } else {
-                message.textContent = 'Memuat bukti dari penyimpanan Supabase...';
+                message.textContent = 'Memuat bukti...';
                 message.classList.remove('hidden');
             }
         }
@@ -1568,8 +1613,6 @@
             document.getElementById('modal-bukti').classList.add('hidden');
         }
     </script>
-    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-    <script src="config.js"></script>
-    <script src="supabase-app.js"></script>
+    <script src="app.js"></script>
 </body>
 </html>
