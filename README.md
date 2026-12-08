@@ -16,7 +16,8 @@ Website ini menggunakan Python Flask sebagai backend, MySQL untuk penyimpanan, d
 3. Buat database dan tabel awal:
 
    ```powershell
-   cmd /c "mysql -u root -p < mysql_schema.sql"
+   mysql -u root -p -e "CREATE DATABASE IF NOT EXISTS sikas CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
+   cmd /c "mysql -u root -p sikas < mysql_schema.sql"
    ```
 
 4. Salin `.env.example` menjadi `.env` dengan `Copy-Item .env.example .env`, lalu isi kredensial MySQL. Atur `FLASK_SECRET_KEY` dengan nilai acak panjang, misalnya hasil:
@@ -71,6 +72,48 @@ Admin Master dibatasi untuk membuat akun bendahara dan mengganti password akun a
 6. Generate domain publik Railway, lalu buka domain tersebut.
 
 Jika sudah memiliki database MySQL SI-KAS, cadangkan dahulu dan jalankan `mysql_migration_admin_master.sql` sebagai pengganti schema awal. File yang masih tersimpan di komputer lokal tidak otomatis ikut terunggah; pindahkan file dan backup database secara terpisah jika ingin mempertahankan data lama.
+
+### Membuat tabel MySQL di Railway
+
+Schema tidak memilih nama database sendiri agar tabel dibuat pada database yang dipakai oleh koneksi Railway:
+
+1. Pastikan Railway CLI dan MySQL command-line client (`mysql`) sudah tersedia di komputer. Railway CLI dapat dipasang dengan `npm install -g @railway/cli`.
+2. Dari PowerShell, pindah ke folder project dan login/link ke project Railway:
+
+   ```powershell
+   cd C:\sikas
+   railway login
+   railway link
+   ```
+
+   Pilih workspace, project, dan environment `production` yang berisi service MySQL.
+3. Hubungkan ke service MySQL:
+
+   ```powershell
+   railway connect MySQL
+   ```
+
+   Ganti `MySQL` dengan nama service database jika berbeda. Perintah ini memerlukan MySQL client lokal.
+4. Di prompt MySQL, pastikan database aktif:
+
+   ```sql
+   SELECT DATABASE();
+   ```
+
+   Jika hasilnya `NULL`, pilih nama database yang tercantum pada variable `MYSQLDATABASE` di service MySQL:
+
+   ```sql
+   USE nama_database_railway;
+   ```
+
+5. Jalankan schema dan pastikan tabel sudah dibuat:
+
+   ```sql
+   source C:/sikas/mysql_schema.sql;
+   SHOW TABLES;
+   ```
+
+   Pastikan `profiles`, `categories`, `transactions`, `iuran`, dan `audit_logs` muncul. Schema juga membuat kategori awal. Tidak perlu menjalankan migration admin master pada database baru.
 
 ## Konfigurasi dan operasi
 
